@@ -1,0 +1,31 @@
+<!doctype html><html lang="ta"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Order</title>
+<style>body{font:16px system-ui;margin:auto;max-width:520px;padding:12px;background:#f3f8f6}input,button{font:inherit;padding:10px;border:1px solid #cdd;border-radius:8px}.r{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #dce6e2}.r input{width:90px}.f{width:100%;box-sizing:border-box;margin-top:8px}.p{background:#12996b;color:#fff}</style></head><body>
+<button id="lang"></button><h2 id="h"></h2><div id="list">…</div><input class="f" id="n"><input class="f" id="m" type="tel" maxlength="10"><h3 id="t"></h3><button class="f p" id="go"></button>
+<script>
+const URL_API="https://script.google.com/macros/s/AKfycbyRGojNOTD0CO8iky4yuxB3VJc55Z3WizLRB2vD4EvGOlXsB2_PgwGC0zDTxyGQGMgung/exec";
+const $=i=>document.getElementById(i), esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+let lang='ta', items=[], shop='QuickMart'; const qty={};
+const L=(e,t)=>lang==='en'?e:t;
+async function api(body){const j=await (await fetch(URL_API,{method:'POST',body:JSON.stringify(body)})).json(); if(!j.ok)throw new Error(j.error); return j}
+const total=()=>$('t').textContent=L('Total','மொத்தம்')+' ₹'+items.reduce((a,i,k)=>a+(qty[i.name]||0)*i.price,0).toFixed(2);
+function draw(){
+  $('lang').textContent=L('தமிழ்','English'); $('h').textContent=shop+' · '+L('Order','ஆர்டர்');
+  $('n').placeholder=L('Your name','உங்கள் பெயர்'); $('m').placeholder=L('Mobile number','கைபேசி எண்'); $('go').textContent=L('Place order','ஆர்டர் செய்');
+  $('list').innerHTML=items.map((i,k)=>`<div class="r"><span>${esc(i.name)}<br><small>₹${i.price} / ${i.unit} · ${i.left>0?L('In stock: ','இருப்பு: ')+i.left+' '+i.unit:L('Out of stock','இருப்பு இல்லை')}</small></span><span><input type="number" min="0" step="any" max="${i.left}" ${i.left>0?'':'disabled'} data-k="${esc(i.name)}" value="${qty[i.name]||''}"> ${i.unit}</span></div>`).join(''); total();
+}
+$('list').oninput=e=>{qty[e.target.dataset.k]=Math.max(0,+e.target.value);total()};
+$('lang').onclick=()=>{lang=L('ta','en');draw()};
+$('go').onclick=async()=>{
+  const list=items.map(i=>({name:i.name,qty:qty[i.name]})).filter(l=>l.qty>0);
+  if(!list.length||!$('n').value.trim()||!/^\d{10}$/.test($('m').value))return alert(L('Choose items and enter name and 10-digit mobile','பொருள், பெயர், 10 இலக்க எண் தேவை'));
+  $('go').disabled=true;
+  try{const j=await api({action:'order',name:$('n').value,phone:$('m').value,items:list}); for(const k in qty)delete qty[k]; draw(); try{localStorage.qmMe=JSON.stringify([$('n').value,$('m').value])}catch(e){} load(); alert(L('Order sent. Number: ','ஆர்டர் அனுப்பப்பட்டது. எண்: ')+j.id)}
+  catch(e){alert(L('Order not sent: ','ஆர்டர் அனுப்ப முடியவில்லை: ')+e.message)}
+  $('go').disabled=false;
+};
+draw();
+try{const me=JSON.parse(localStorage.qmMe||'[]');$('n').value=me[0]||'';$('m').value=me[1]||''}catch(e){}
+function load(){return api({action:'menu'}).then(j=>{items=j.items;shop=j.shop;if(!$('list').contains(document.activeElement))draw()}).catch(e=>{if(!items.length)$('list').textContent=e.message})}
+load(); setInterval(()=>{if(!document.hidden)load()},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+</script></body></html>

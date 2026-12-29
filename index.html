@@ -32,24 +32,25 @@ nav button{border:0;border-radius:0;color:var(--m)}nav button.on{color:var(--g);
 <button class="p" id="go" data-en="Connect">இணை</button></section>
 
 <section id="bill" class="two" hidden>
-<div class="card"><h2 data-en="Grocery cart">மளிகைப் பட்டியல்</h2><div class="row"><select id="pick"></select></div><div id="cart"></div></div>
+<div class="card"><div class="row"><input id="cn"><input id="cp" type="tel"></div><h2 data-en="Grocery cart">மளிகைப் பட்டியல்</h2><div class="row"><select id="pick"></select></div><div id="cart"></div></div>
 <div class="card"><div id="tot"></div><button class="p" id="sell" data-en="Create bill">பில் உருவாக்கு</button></div></section>
 
 <section id="xer" class="two" hidden><div class="card"><h2 data-en="Xerox and print">ஜெராக்ஸ் & பிரிண்ட்</h2><div class="row"><label><span data-en="B&amp;W xerox pages">B&amp;W ஜெராக்ஸ் பக்கங்கள்</span><input id="bwPages" type="number" min="0" value="0"></label><label><span data-en="Price per page">பக்கத்திற்கு விலை</span><input id="bw" type="number" min="0" step=".01"></label></div>
 <div class="row"><label><span data-en="B&amp;W printout pages">B&amp;W பிரிண்ட் பக்கங்கள்</span><input id="printPages" type="number" min="0" value="0"></label><label><span data-en="Price per page">பக்கத்திற்கு விலை</span><input id="print" type="number" min="0" step=".01"></label></div>
 <div class="row"><label><span data-en="Internet flat charge">இணையக் கட்டணம்</span><input id="net" type="number" min="0" step=".01"></label><label><span data-en="Add internet">இணையம் சேர்</span><select id="useNet"><option value="0" data-en="No">இல்லை</option><option value="1" data-en="Yes">ஆம்</option></select></label></div></div><div class="card"><div id="xtot"></div><button class="p" id="xsell" data-en="Create bill">பில் உருவாக்கு</button></div></section>
 
+<section id="ord" hidden><div class="card" id="orders"></div></section>
 <section id="stock" hidden>
 <div class="card" id="addBox"><h2 data-en="Add stock">சரக்கு சேர்</h2><div class="row">
 <label><span data-en="Item name">பொருள் பெயர்</span><input id="n" list="names"><datalist id="names"></datalist></label><label><span data-en="Quantity">அளவு</span><input id="q" type="number" min="0"></label>
-<label><span data-en="Cost">அடக்க விலை</span><input id="co" type="number" min="0" step=".01"></label><label><span data-en="Markup %">லாப சதவீதம் %</span><input id="mk" type="number" step=".1"></label>
+<label><span data-en="Unit">அலகு</span><select id="un"><option>kg</option><option>litre</option><option>nos</option><option>packet</option></select></label><label><span data-en="Cost">அடக்க விலை</span><input id="co" type="number" min="0" step=".01"></label><label><span data-en="Markup %">லாப சதவீதம் %</span><input id="mk" type="number" step=".1"></label>
 <label><span data-en="Selling price">விற்பனை விலை</span><input id="pr" type="number" min="0" step=".01"></label></div><button class="p" id="add" data-en="Add stock">சரக்கு சேர்</button></div>
 <div class="card"><h2 data-en="Stock batches (oldest sells first)">சரக்கு (பழையது முதலில் விற்கும்)</h2><input id="find" placeholder="Search items"><div id="list"></div></div></section>
 
 <section id="rep" hidden><div id="repOut"></div>
 <div class="card"><h2 data-en="Rates and settings">கட்டணங்கள் & அமைப்புகள்</h2><div class="row" id="set"></div><button class="p" id="save" data-en="Save settings">அமைப்புகளைச் சேமி</button></div></section>
 </main>
-<nav hidden><button data-v="bill" class="on" data-en="Billing">பில்</button><button data-v="xer" data-en="Xerox">ஜெராக்ஸ்</button><button data-v="stock" data-en="Inventory">சரக்கு</button><button data-v="rep" data-en="Analytics">லாபம்/நட்டம்</button></nav>
+<nav hidden><button data-v="bill" class="on" data-en="Billing">பில்</button><button data-v="xer" data-en="Xerox">ஜெராக்ஸ்</button><button data-v="ord" data-en="Orders">ஆர்டர்</button><button data-v="stock" data-en="Inventory">சரக்கு</button><button data-v="rep" data-en="Analytics">லாபம்/நட்டம்</button></nav>
 <div id="over" hidden><div><div class="card" id="receipt"></div><div class="card noprint">
 <div class="row"><button id="cust" data-en="Customer copy">வாடிக்கையாளர் நகல்</button><button id="admc" data-en="Admin copy">நிர்வாகி நகல்</button></div>
 <div class="row"><button class="p" id="wa" data-en="Send on WhatsApp">WhatsApp அனுப்பு</button><button onclick="print()" data-en="Print">அச்சிடு</button><button id="close" data-en="Close">மூடு</button></div></div></div></div>
@@ -81,10 +82,10 @@ async function api(action,body={}){
   finally{busy=false; document.body.style.cursor=''}
 }
 function items(){ // latest batch gives the price
-  const m={}; D.batches.forEach(b=>{const k=b.name.toLowerCase(); m[k]={name:b.name,price:b.price,left:r2((m[k]?.left||0)+b.left)}});
+  const m={}; D.batches.forEach(b=>{const k=b.name.toLowerCase(); m[k]={name:b.name,price:b.price,unit:b.unit,left:r2((m[k]?.left||0)+b.left)}});
   return Object.values(m);
 }
-function show(v){view=v; ['setup','bill','xer','stock','rep'].forEach(s=>$(s).hidden=s!==v);
+function show(v){view=v; ['setup','bill','xer','ord','stock','rep'].forEach(s=>$(s).hidden=s!==v);
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v))}
 function draw(){
   const S=D.settings, A=$('adm').checked;
@@ -96,22 +97,28 @@ function draw(){
   drawCart(); drawStock(); $('addBox').hidden=!A;
   $('set').innerHTML=Object.entries({shop:L('Shop name','கடைப் பெயர்'),bw:L('Xerox price/page','ஜெராக்ஸ் விலை/பக்கம்'),print:L('Printout price/page','பிரிண்ட் விலை/பக்கம்'),net:L('Internet charge','இணையக் கட்டணம்'),bwCost:L('Xerox cost/page','ஜெராக்ஸ் செலவு/பக்கம்'),printCost:L('Printout cost/page','பிரிண்ட் செலவு/பக்கம்'),gst:L('Grocery GST %','மளிகை GST %')})
     .map(([k,t])=>`<label>${t}<input data-s="${k}" value="${esc(S[k])}"></label>`).join('');
-  drawRep();
+  drawRep(); drawOrders();
+}
+const F=u=>u==='g'||u==='ml'?.001:1, sub={kg:'g',litre:'ml'};
+let orderId=null;
+function drawOrders(){
+  $('orders').innerHTML=(D.orders||[]).map(o=>`<div class="line"><b>${esc(o.name)} · ${esc(o.phone)}</b><p>${o.items.map(l=>`${esc(l.name)} ${l.qty} ${l.unit}`).join(', ')}</p><div class="row"><button class="p" data-take="${o.id}">${L('Make bill','பில் போடு')}</button><button data-cancel="${o.id}">${L('Remove','நீக்கு')}</button></div></div>`).join('')||L('No new orders.','புதிய ஆர்டர் இல்லை.');
 }
 function drawCart(){
-  $('cart').innerHTML=cart.map((l,i)=>`<div class="line"><div class="sp"><b>${esc(l.name)}</b><b id="a${i}">${money(l.qty*l.price)}</b></div>
-  <div class="row"><label>${L('Price','விலை')}<input type="number" step=".01" value="${l.price}" data-i="${i}" data-k="price"></label><label>${L('Qty','அளவு')}<input type="number" step="any" value="${l.qty}" data-i="${i}" data-k="qty"></label><button data-del="${i}">${L('Remove','நீக்கு')}</button></div></div>`).join('')||`<p>${L('Pick an item to start the bill.','பில் தொடங்க ஒரு பொருளைத் தேர்வு செய்யவும்.')}</p>`;
+  $('cn').placeholder=L('Customer name','வாடிக்கையாளர் பெயர்');$('cp').placeholder=L('Mobile number','கைபேசி எண்');
+  $('cart').innerHTML=cart.map((l,i)=>`<div class="line"><div class="sp"><b>${esc(l.name)}</b><b id="a${i}">${money(l.qty*F(l.unit)*l.price)}</b></div>
+  <div class="row"><label>${L('Price','விலை')}<input type="number" step=".01" value="${l.price}" data-i="${i}" data-k="price"></label><label>${L('Qty','அளவு')}<input type="number" step="any" value="${l.qty}" data-i="${i}" data-k="qty"></label><label>${L('Unit','அலகு')}<select data-u="${i}">${[l.base,sub[l.base]].filter(Boolean).map(u=>`<option ${u===l.unit?'selected':''}>${u}</option>`).join('')}</select></label><button data-del="${i}">${L('Remove','நீக்கு')}</button></div></div>`).join('')||`<p>${L('Pick an item to start the bill.','பில் தொடங்க ஒரு பொருளைத் தேர்வு செய்யவும்.')}</p>`;
   totals();
 }
 function totals(){
-  const g=cart.reduce((t,l)=>t+l.qty*l.price,0), x=$('bwPages').value*$('bw').value+$('printPages').value*$('print').value+($('useNet').value==='1'?+$('net').value:0), gst=r2(g*(D?D.settings.gst:0)/100);
+  const g=cart.reduce((t,l)=>t+l.qty*F(l.unit)*l.price,0), x=$('bwPages').value*$('bw').value+$('printPages').value*$('print').value+($('useNet').value==='1'?+$('net').value:0), gst=r2(g*(D?D.settings.gst:0)/100);
   const big=v=>`<div class="sp big">${L('Total','மொத்தம்')}<span>${money(v)}</span></div>`;
   $('tot').innerHTML=`<div class="sp">GST<span>${money(gst)}</span></div>`+big(g+gst); $('xtot').innerHTML=big(x);
 }
 function drawStock(){
   const A=$('adm').checked, f=$('find').value.toLowerCase();
   $('list').innerHTML=D.batches.filter(b=>b.name.toLowerCase().includes(f)).map(b=>`<div class="line" data-id="${esc(b.id)}"><div class="sp"><b>${esc(b.name)}</b><span>${new Date(b.added).toLocaleDateString('en-IN')}${A&&b.cost?' · '+L('markup','லாப %')+' '+((b.price-b.cost)/b.cost*100).toFixed(1)+'%':''}</span></div>
-  <div class="row"><label>${L('Qty left','இருப்பு')}<input name="left" type="number" value="${b.left}"></label><label ${A?'':'hidden'}>${L('Cost','அடக்க விலை')}<input name="cost" type="number" value="${b.cost}"></label><label>${L('Price','விலை')}<input name="price" type="number" value="${b.price}"></label><button data-save>${L('Save','சேமி')}</button></div></div>`).join('')||`<p>${L('No stock yet. Turn on admin mode to add some.','சரக்கு இல்லை. சேர்க்க நிர்வாகி முறையை இயக்கவும்.')}</p>`;
+  <div class="row"><label>${L('Qty left','இருப்பு')}<input name="left" type="number" value="${b.left}"></label><label>${L('Unit','அலகு')}<select name="unit">${['kg','litre','nos','packet'].map(u=>`<option ${u===b.unit?'selected':''}>${u}</option>`).join('')}</select></label><label ${A?'':'hidden'}>${L('Cost','அடக்க விலை')}<input name="cost" type="number" value="${b.cost}"></label><label>${L('Price','விலை')}<input name="price" type="number" value="${b.price}"></label><button data-save>${L('Save','சேமி')}</button></div></div>`).join('')||`<p>${L('No stock yet. Turn on admin mode to add some.','சரக்கு இல்லை. சேர்க்க நிர்வாகி முறையை இயக்கவும்.')}</p>`;
 }
 function drawRep(){
   if(!$('adm').checked){$('repOut').innerHTML=`<div class="card">${L('Turn on admin mode to see profit and loss.','லாபம்/நட்டம் பார்க்க நிர்வாகி முறையை இயக்கவும்.')}</div>`;$('set').parentNode.hidden=true;return}
@@ -129,14 +136,14 @@ function drawRep(){
 }
 function receipt(admin){
   const b=shown, lines=[...b.items,...b.services];
-  $('receipt').innerHTML=`<h2>${esc(D.settings.shop)} · ${admin?L('Admin copy','நிர்வாகி நகல்'):L('Customer copy','வாடிக்கையாளர் நகல்')}</h2><label>${L('Bill','பில்')} #${esc(b.id)} · ${new Date(b.time).toLocaleString('en-IN')}</label>
-  ${lines.map(l=>`<div class="line"><div class="sp">${esc(nm(l.name))}<b>${money(l.amount)}</b></div><label>${l.qty} × ${money(l.price)}${admin?` · ${L('cost','அடக்கம்')} ${money(l.cost)} · ${L('profit','லாபம்')} ${money(l.amount-l.cost)}${l.cost?' · '+L('markup','லாப %')+' '+((l.amount-l.cost)/l.cost*100).toFixed(1)+'%':''}`:''}</label></div>`).join('')}
+  $('receipt').innerHTML=`<h2>${esc(D.settings.shop)} · ${admin?L('Admin copy','நிர்வாகி நகல்'):L('Customer copy','வாடிக்கையாளர் நகல்')}</h2><label>${L('Bill','பில்')} #${esc(b.id)} · ${new Date(b.time).toLocaleString('en-IN')} ${esc(b.customer||'')} ${esc(b.phone||'')}</label>
+  ${lines.map(l=>`<div class="line"><div class="sp">${esc(nm(l.name))}<b>${money(l.amount)}</b></div><label>${esc(l.show||l.qty)} × ${money(l.price)}${admin?` · ${L('cost','அடக்கம்')} ${money(l.cost)} · ${L('profit','லாபம்')} ${money(l.amount-l.cost)}${l.cost?' · '+L('markup','லாப %')+' '+((l.amount-l.cost)/l.cost*100).toFixed(1)+'%':''}`:''}</label></div>`).join('')}
   <div class="line">${b.gst?`<div class="sp">GST<span>${money(b.gst)}</span></div>`:''}<div class="sp big">${L('Total','மொத்தம்')}<span>${money(b.total)}</span></div>${admin?`<div class="sp">${L('Net profit','நிகர லாபம்')}<b>${money(b.profit)}</b></div>`:''}</div>`;
   $('over').hidden=false;
 }
-$('pick').onchange=e=>{const i=items().find(x=>x.name===e.target.value);if(!i)return;const l=cart.find(c=>c.name===i.name);l?l.qty++:cart.push({name:i.name,qty:1,price:i.price});e.target.value='';drawCart()};
+$('pick').onchange=e=>{const i=items().find(x=>x.name===e.target.value);if(!i)return;const l=cart.find(c=>c.name===i.name);l?l.qty++:cart.push({name:i.name,qty:1,unit:i.unit,base:i.unit,price:i.price});e.target.value='';drawCart()};
 document.addEventListener('input',e=>{const t=e.target;
-  if(t.dataset.k){const l=cart[t.dataset.i];l[t.dataset.k]=+t.value;$('a'+t.dataset.i).textContent=money(l.qty*l.price);totals()}
+  if(t.dataset.k){const l=cart[t.dataset.i];l[t.dataset.k]=+t.value;$('a'+t.dataset.i).textContent=money(l.qty*F(l.unit)*l.price);totals()}
   if(t.closest('#xer')){t.dataset.edited=1;totals()}
   if(t.id==='find')drawStock();
   if(t.id==='co'||t.id==='mk'){if($('co').value&&$('mk').value)$('pr').value=r2($('co').value*(1+$('mk').value/100))}
@@ -144,31 +151,38 @@ document.addEventListener('input',e=>{const t=e.target;
 });
 document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;
   if(t.dataset.v)show(t.dataset.v);
+  if(t.dataset.cancel)await api('cancel',{id:t.dataset.cancel});
+  if(t.dataset.take){const o=D.orders.find(x=>x.id===t.dataset.take);cart=o.items.map(l=>({name:l.name,qty:l.qty,unit:l.unit,base:l.unit,price:l.price}));orderId=o.id;$('cn').value=o.name;$('cp').value=o.phone;show('bill');drawCart()}
   if(t.dataset.del){cart.splice(t.dataset.del,1);drawCart()}
-  if('save' in t.dataset){const r=t.closest('[data-id]'),v=n=>r.querySelector(`[name=${n}]`).value;await api('edit',{id:r.dataset.id,left:v('left'),cost:v('cost'),price:v('price')})}
+  if('save' in t.dataset){const r=t.closest('[data-id]'),v=n=>r.querySelector(`[name=${n}]`).value;await api('edit',{id:r.dataset.id,left:v('left'),cost:v('cost'),price:v('price'),unit:v('unit')})}
   if(t.dataset.bill){shown=D.sales.find(s=>s.id===t.dataset.bill);receipt(false)}
 });
 $('add').onclick=async()=>{if(!$('pr').value)return alert(L('Enter a selling price or markup','விற்பனை விலை அல்லது லாப % உள்ளிடவும்'));
-  if(await api('add',{name:$('n').value,qty:$('q').value,cost:$('co').value,price:$('pr').value}))['n','q','co','mk','pr'].forEach(i=>$(i).value='')};
+  if(await api('add',{name:$('n').value,qty:$('q').value,unit:$('un').value,cost:$('co').value,price:$('pr').value}))['n','q','co','mk','pr'].forEach(i=>$(i).value='')};
 $('save').onclick=()=>{const s={};document.querySelectorAll('[data-s]').forEach(i=>s[i.dataset.s]=i.dataset.s==='shop'?i.value:+i.value||0);['bw','print','net'].forEach(k=>delete $(k).dataset.edited);api('settings',{settings:s})};
 const ids={};
 async function makeBill(k){
   const x=k==='xer';
   ids[k]=ids[k]||Date.now().toString(36).toUpperCase();
-  const j=await api('sell',{id:ids[k],items:x?[]:cart,xerox:x?{bwPages:$('bwPages').value,printPages:$('printPages').value,bw:$('bw').value,print:$('print').value,net:$('useNet').value==='1'?$('net').value:0}:{bwPages:0,printPages:0,bw:0,print:0,net:0}});
+  const j=await api('sell',{id:ids[k],customer:x?'':$('cn').value,phone:x?'':$('cp').value,orderId:x?null:orderId,items:x?[]:cart.map(l=>({name:l.name,qty:l.qty*F(l.unit),price:l.price,show:l.qty+' '+l.unit})),xerox:x?{bwPages:$('bwPages').value,printPages:$('printPages').value,bw:$('bw').value,print:$('print').value,net:$('useNet').value==='1'?$('net').value:0}:{bwPages:0,printPages:0,bw:0,print:0,net:0}});
   if(!j)return; shown=j.bill; ids[k]=null;
-  if(x){$('bwPages').value=$('printPages').value=0;$('useNet').value='0'}else cart=[];
+  if(x){$('bwPages').value=$('printPages').value=0;$('useNet').value='0'}else{cart=[];orderId=null;$('cn').value=$('cp').value=''}
   drawCart(); receipt(false);
 }
 $('sell').onclick=()=>makeBill('bill'); $('xsell').onclick=()=>makeBill('xer');
 $('lang').onclick=()=>{lang=L('ta','en');try{localStorage.qmLang=lang}catch(e){};applyLang()};
-$('adm').onchange=e=>{if(e.target.checked&&prompt(L('Enter PIN','PIN உள்ளிடவும்'))!==conn.pin)e.target.checked=false; if(D)draw()};
+document.addEventListener('change',e=>{const i=e.target.dataset.u;if(i!==undefined){cart[i].unit=e.target.value;drawCart()}});
+$('adm').onchange=()=>{if(D)draw()};
 $('cust').onclick=()=>receipt(false);
 $('admc').onclick=()=>$('adm').checked?receipt(true):alert(L('Turn on admin mode first','முதலில் நிர்வாகி முறையை இயக்கவும்'));
 $('close').onclick=()=>$('over').hidden=true;
-$('wa').onclick=()=>{const b=shown, text=[D.settings.shop+' '+L('bill','பில்')+' #'+b.id,...[...b.items,...b.services].map(l=>`${nm(l.name)}: ${l.qty} x ${l.price} = ${money(l.amount)}`),...(b.gst?['GST: '+money(b.gst)]:[]),L('Total','மொத்தம்')+': '+money(b.total)].join('\n');
-  open('https://wa.me/?text='+encodeURIComponent(text))}; // customer details only
+$('wa').onclick=()=>{const b=shown, text=[D.settings.shop+' '+L('bill','பில்')+' #'+b.id,...[...b.items,...b.services].map(l=>`${nm(l.name)}: ${l.show||l.qty} x ${l.price} = ${money(l.amount)}`),...(b.gst?['GST: '+money(b.gst)]:[]),L('Total','மொத்தம்')+': '+money(b.total)].join('\n');
+  open('https://wa.me/'+(b.phone?'91'+b.phone:'')+'?text='+encodeURIComponent(text))}; // customer details only
 $('go').onclick=async()=>{conn={url:API_URL,pin:$('pin').value};if(await api('load'))try{localStorage.qm=JSON.stringify(conn)}catch(e){}};
 applyLang();
+setInterval(async()=>{ // live orders and stock while the Orders tab is open
+  if(view!=='ord'||document.hidden||busy||!conn.pin)return;
+  try{const j=await(await fetch(conn.url,{method:'POST',body:JSON.stringify({action:'load',pin:conn.pin})})).json(); if(j.ok){D=j;drawOrders()}}catch(e){}
+},30000);
 if(conn.pin){$('setup').hidden=true; api('load').then(j=>{if(!j)$('setup').hidden=false})}
 </script></body></html>
