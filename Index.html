@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>QuickMart POS</title>
+<style>
+:root{--g:#12996b;--bg:#f3f8f6;--c:#fff;--t:#14211d;--m:#64746e;--l:#dce6e2}
+*{box-sizing:border-box}body{margin:0;font:15px system-ui,sans-serif;background:var(--bg);color:var(--t);padding-bottom:80px}
+header{background:var(--g);color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}
+main{padding:12px;max-width:1100px;margin:auto}
+.card{background:var(--c);border:1px solid var(--l);border-radius:10px;padding:12px;margin-bottom:12px}
+h2{font-size:16px;margin:0 0 8px}
+input,select,button{font:inherit;border:1px solid var(--l);border-radius:8px;padding:9px;background:#fff;color:var(--t);width:100%;min-width:0}
+button{cursor:pointer}.p{background:var(--g);border-color:var(--g);color:#fff;font-weight:600}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;align-items:end;margin-bottom:8px}
+label{font-size:12px;color:var(--m)}
+.line{border-top:1px solid var(--l);padding:8px 0}.sp{display:flex;justify-content:space-between;gap:8px;padding:3px 0}
+.big{font-size:20px;font-weight:700}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid var(--l);padding-bottom:env(safe-area-inset-bottom)}
+nav button{border:0;border-radius:0;color:var(--m)}nav button.on{color:var(--g);font-weight:700}
+.bar{background:var(--g);height:10px;border-radius:5px}.neg{background:#c0392b}
+[hidden]{display:none!important}
+#over{position:fixed;inset:0;background:#0008;overflow:auto;padding:16px}
+#over>div{max-width:420px;margin:auto}
+@media(min-width:800px){body{padding:0 0 0 160px}nav{top:0;right:auto;width:160px;flex-direction:column;justify-content:flex-start;border-right:1px solid var(--l)}nav button{flex:0}
+.two{display:grid;grid-template-columns:1.3fr 1fr;gap:12px;align-items:start}}
+@media print{body{padding:0;background:#fff}header,main,nav,.noprint{display:none!important}#over{position:static;background:none}}
+</style></head><body>
+<header><b id="shop">QuickMart POS</b><label style="color:#fff">Admin mode <input type="checkbox" id="adm" style="width:auto"></label></header>
+<main>
+<section id="setup" class="card"><h2>Connect your sheet</h2>
+<div class="row"><input id="url" placeholder="Apps Script web app URL (ends in /exec)"><input id="pin" type="password" placeholder="PIN"></div>
+<button class="p" id="go">Connect</button></section>
+
+<section id="bill" class="two" hidden>
+<div class="card"><h2>Grocery cart</h2><div class="row"><select id="pick"></select></div><div id="cart"></div></div>
+<div><div class="card" id="xer"><h2>Xerox and print</h2>
+<div class="row"><label>B&amp;W xerox pages<input id="bwPages" type="number" min="0" value="0"></label><label>Price per page<input id="bw" type="number" min="0" step=".01"></label></div>
+<div class="row"><label>B&amp;W printout pages<input id="printPages" type="number" min="0" value="0"></label><label>Price per page<input id="print" type="number" min="0" step=".01"></label></div>
+<div class="row"><label>Internet flat charge<input id="net" type="number" min="0" step=".01"></label><label>Add internet<select id="useNet"><option value="0">No</option><option value="1">Yes</option></select></label></div></div>
+<div class="card"><div id="tot"></div><button class="p" id="sell">Create bill</button></div></div></section>
+
+<section id="stock" hidden>
+<div class="card" id="addBox"><h2>Add stock</h2><div class="row">
+<label>Item name<input id="n" list="names"><datalist id="names"></datalist></label><label>Quantity<input id="q" type="number" min="0"></label>
+<label>Cost<input id="co" type="number" min="0" step=".01"></label><label>Markup %<input id="mk" type="number" step=".1"></label>
+<label>Selling price<input id="pr" type="number" min="0" step=".01"></label></div><button class="p" id="add">Add stock</button></div>
+<div class="card"><h2>Stock batches (oldest sells first)</h2><input id="find" placeholder="Search items"><div id="list"></div></div></section>
+
+<section id="rep" hidden><div id="repOut"></div>
+<div class="card"><h2>Rates and settings</h2><div class="row" id="set"></div><button class="p" id="save">Save settings</button></div></section>
+</main>
+<nav hidden><button data-v="bill" class="on">Billing</button><button data-v="stock">Inventory</button><button data-v="rep">Analytics</button></nav>
+<div id="over" hidden><div><div class="card" id="receipt"></div><div class="card noprint">
+<div class="row"><button id="cust">Customer copy</button><button id="admc">Admin copy</button></div>
+<div class="row"><button class="p" id="wa">Send on WhatsApp</button><button onclick="print()">Print</button><button id="close">Close</button></div></div></div></div>
+
+<script>
+const $=id=>document.getElementById(id), money=n=>'₹'+Number(n).toFixed(2), r2=n=>Math.round(n*100)/100;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let D, cart=[], billId=null, shown, busy=false, view='bill';
+let conn={}; try{conn=JSON.parse(localStorage.qm||'{}')}catch(e){}
+async function api(action,body={}){
+  if(busy)return; busy=true; document.body.style.cursor='wait';
+  try{
+    const res=await fetch(conn.url,{method:'POST',body:JSON.stringify({...body,action,pin:conn.pin})});
+    const j=await res.json(); if(!j.ok)throw new Error(j.error);
+    D=j; draw(); return j;
+  }catch(e){alert('Could not complete: '+e.message)}
+  finally{busy=false; document.body.style.cursor=''}
+}
+function items(){ // latest batch gives the price
+  const m={}; D.batches.forEach(b=>{const k=b.name.toLowerCase(); m[k]={name:b.name,price:b.price,left:r2((m[k]?.left||0)+b.left)}});
+  return Object.values(m);
+}
+function show(v){view=v; ['setup','bill','stock','rep'].forEach(s=>$(s).hidden=s!==v);
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v))}
+function draw(){
+  const S=D.settings, A=$('adm').checked;
+  $('shop').textContent=S.shop+' POS'; document.querySelector('nav').hidden=false;
+  if(view==='setup')view='bill'; show(view);
+  ['bw','print','net'].forEach(k=>{if(!$(k).dataset.edited)$(k).value=S[k]});
+  $('pick').innerHTML='<option value="">Add an item…</option>'+items().map(i=>`<option value="${esc(i.name)}">${esc(i.name)} · ${money(i.price)} · ${i.left} left</option>`).join('');
+  $('names').innerHTML=items().map(i=>`<option value="${esc(i.name)}">`).join('');
+  drawCart(); drawStock(); $('addBox').hidden=!A;
+  $('set').innerHTML=Object.entries({shop:'Shop name',bw:'Xerox price/page',print:'Printout price/page',net:'Internet charge',bwCost:'Xerox cost/page',printCost:'Printout cost/page',gst:'Grocery GST %'})
+    .map(([k,t])=>`<label>${t}<input data-s="${k}" value="${esc(S[k])}"></label>`).join('');
+  drawRep();
+}
+function drawCart(){
+  $('cart').innerHTML=cart.map((l,i)=>`<div class="line"><div class="sp"><b>${esc(l.name)}</b><b id="a${i}">${money(l.qty*l.price)}</b></div>
+  <div class="row"><label>Price<input type="number" step=".01" value="${l.price}" data-i="${i}" data-k="price"></label><label>Qty<input type="number" step="any" value="${l.qty}" data-i="${i}" data-k="qty"></label><button data-del="${i}">Remove</button></div></div>`).join('')||'<p>Pick an item to start the bill.</p>';
+  totals();
+}
+function totals(){
+  const g=cart.reduce((t,l)=>t+l.qty*l.price,0), x=$('bwPages').value*$('bw').value+$('printPages').value*$('print').value+($('useNet').value==='1'?+$('net').value:0), gst=r2(g*D.settings.gst/100);
+  $('tot').innerHTML=`<div class="sp">Grocery<span>${money(g)}</span></div><div class="sp">Xerox and print<span>${money(x)}</span></div><div class="sp">GST<span>${money(gst)}</span></div><div class="sp big">Total<span>${money(g+x+gst)}</span></div>`;
+}
+function drawStock(){
+  const A=$('adm').checked, f=$('find').value.toLowerCase();
+  $('list').innerHTML=D.batches.filter(b=>b.name.toLowerCase().includes(f)).map(b=>`<div class="line" data-id="${esc(b.id)}"><div class="sp"><b>${esc(b.name)}</b><span>${new Date(b.added).toLocaleDateString('en-IN')}${A&&b.cost?' · markup '+((b.price-b.cost)/b.cost*100).toFixed(1)+'%':''}</span></div>
+  <div class="row"><label>Qty left<input name="left" type="number" value="${b.left}"></label><label ${A?'':'hidden'}>Cost<input name="cost" type="number" value="${b.cost}"></label><label>Price<input name="price" type="number" value="${b.price}"></label><button data-save>Save</button></div></div>`).join('')||'<p>No stock yet. Turn on admin mode to add some.</p>';
+}
+function drawRep(){
+  if(!$('adm').checked){$('repOut').innerHTML='<div class="card">Turn on admin mode to see profit and loss.</div>';$('set').parentNode.hidden=true;return}
+  $('set').parentNode.hidden=false;
+  const range=$('range')?.value||'today', now=new Date();
+  const list=D.sales.filter(s=>{const d=new Date(s.time);return range==='all'||(range==='month'?d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear():d.toDateString()===now.toDateString())});
+  const sum=k=>list.reduce((t,s)=>t+s[k],0), days={};
+  list.forEach(s=>{const d=new Date(s.time).toLocaleDateString('en-IN');days[d]=(days[d]||0)+s.profit});
+  const max=Math.max(1,...Object.values(days).map(Math.abs));
+  $('repOut').innerHTML=`<div class="card"><select id="range"><option value="today">Today</option><option value="month">This month</option><option value="all">All time</option></select>
+  <div class="row">${[['Revenue (without GST)',sum('total')-sum('gst')],['COGS (FIFO)',sum('cogs')],['Profit / loss',sum('profit')],['Xerox and print profit',sum('xprofit')]].map(([t,v])=>`<div><label>${t}</label><div class="big">${money(v)}</div></div>`).join('')}</div></div>
+  <div class="card"><h2>Profit by day</h2>${Object.entries(days).map(([d,v])=>`<div class="sp">${d}<b>${money(v)}</b></div><div class="bar ${v<0?'neg':''}" style="width:${Math.abs(v)/max*100}%"></div>`).join('')||'No sales in this period.'}</div>
+  <div class="card"><h2>Bills</h2>${list.slice().reverse().map(s=>`<button data-bill="${esc(s.id)}">#${esc(s.id)} · ${money(s.total)}</button>`).join('')}</div>`;
+  $('range').value=range; $('range').onchange=drawRep;
+}
+function receipt(admin){
+  const b=shown, lines=[...b.items,...b.services];
+  $('receipt').innerHTML=`<h2>${esc(D.settings.shop)} · ${admin?'Admin':'Customer'} copy</h2><label>Bill #${esc(b.id)} · ${new Date(b.time).toLocaleString('en-IN')}</label>
+  ${lines.map(l=>`<div class="line"><div class="sp">${esc(l.name)}<b>${money(l.amount)}</b></div><label>${l.qty} × ${money(l.price)}${admin?` · cost ${money(l.cost)} · profit ${money(l.amount-l.cost)}${l.cost?' · markup '+((l.amount-l.cost)/l.cost*100).toFixed(1)+'%':''}`:''}</label></div>`).join('')}
+  <div class="line">${b.gst?`<div class="sp">GST<span>${money(b.gst)}</span></div>`:''}<div class="sp big">Total<span>${money(b.total)}</span></div>${admin?`<div class="sp">Net profit<b>${money(b.profit)}</b></div>`:''}</div>`;
+  $('over').hidden=false;
+}
+$('pick').onchange=e=>{const i=items().find(x=>x.name===e.target.value);if(!i)return;const l=cart.find(c=>c.name===i.name);l?l.qty++:cart.push({name:i.name,qty:1,price:i.price});e.target.value='';drawCart()};
+document.addEventListener('input',e=>{const t=e.target;
+  if(t.dataset.k){const l=cart[t.dataset.i];l[t.dataset.k]=+t.value;$('a'+t.dataset.i).textContent=money(l.qty*l.price);totals()}
+  if(t.closest('#xer')){t.dataset.edited=1;totals()}
+  if(t.id==='find')drawStock();
+  if(t.id==='co'||t.id==='mk'){if($('co').value&&$('mk').value)$('pr').value=r2($('co').value*(1+$('mk').value/100))}
+  if(t.id==='pr'&&+$('co').value)$('mk').value=r2((t.value/$('co').value-1)*100);
+});
+document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.v)show(t.dataset.v);
+  if(t.dataset.del){cart.splice(t.dataset.del,1);drawCart()}
+  if('save' in t.dataset){const r=t.closest('[data-id]'),v=n=>r.querySelector(`[name=${n}]`).value;await api('edit',{id:r.dataset.id,left:v('left'),cost:v('cost'),price:v('price')})}
+  if(t.dataset.bill){shown=D.sales.find(s=>s.id===t.dataset.bill);receipt(false)}
+});
+$('add').onclick=async()=>{if(!$('pr').value)return alert('Enter a selling price or markup');
+  if(await api('add',{name:$('n').value,qty:$('q').value,cost:$('co').value,price:$('pr').value}))['n','q','co','mk','pr'].forEach(i=>$(i).value='')};
+$('save').onclick=()=>{const s={};document.querySelectorAll('[data-s]').forEach(i=>s[i.dataset.s]=i.dataset.s==='shop'?i.value:+i.value||0);['bw','print','net'].forEach(k=>delete $(k).dataset.edited);api('settings',{settings:s})};
+$('sell').onclick=async()=>{
+  billId=billId||Date.now().toString(36).toUpperCase();
+  const j=await api('sell',{id:billId,items:cart,xerox:{bwPages:$('bwPages').value,printPages:$('printPages').value,bw:$('bw').value,print:$('print').value,net:$('useNet').value==='1'?$('net').value:0}});
+  if(!j)return; shown=j.bill; billId=null; cart=[]; $('bwPages').value=$('printPages').value=0; $('useNet').value='0'; drawCart(); receipt(false);
+};
+$('adm').onchange=e=>{if(e.target.checked&&prompt('Enter PIN')!==conn.pin)e.target.checked=false; if(D)draw()};
+$('cust').onclick=()=>receipt(false);
+$('admc').onclick=()=>$('adm').checked?receipt(true):alert('Turn on admin mode first');
+$('close').onclick=()=>$('over').hidden=true;
+$('wa').onclick=()=>{const b=shown, text=[D.settings.shop+' bill #'+b.id,...[...b.items,...b.services].map(l=>`${l.name}: ${l.qty} x ${l.price} = ${money(l.amount)}`),...(b.gst?['GST: '+money(b.gst)]:[]),'Total: '+money(b.total)].join('\n');
+  open('https://wa.me/?text='+encodeURIComponent(text))}; // customer details only
+$('go').onclick=async()=>{conn={url:$('url').value.trim(),pin:$('pin').value};if(await api('load'))try{localStorage.qm=JSON.stringify(conn)}catch(e){}};
+if(conn.url)api('load');
+</script></body></html>
