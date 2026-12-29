@@ -1,5 +1,5 @@
 <!doctype html><html lang="ta"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Order</title>
-<style>body{font:16px system-ui;margin:auto;max-width:520px;padding:12px;background:#f3f8f6}input,button{font:inherit;padding:10px;border:1px solid #cdd;border-radius:8px}.r{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #dce6e2}.r input{width:90px}.f{width:100%;box-sizing:border-box;margin-top:8px}.p{background:#12996b;color:#fff}</style></head><body>
+<style>body{font:16px system-ui;margin:auto;max-width:520px;padding:12px;background:#f3f8f6}input,button{font:inherit;padding:10px;border:1px solid #cdd;border-radius:8px}.r{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #dce6e2}.r input{width:56px;text-align:center}.r button{min-width:42px}.f{width:100%;box-sizing:border-box;margin-top:8px}.p{background:#12996b;color:#fff}</style></head><body>
 <button id="lang"></button><h2 id="h"></h2><div id="list">…</div><input class="f" id="n"><input class="f" id="m" type="tel" maxlength="10"><h3 id="t"></h3><button class="f p" id="go"></button>
 <script>
 const URL_API="https://script.google.com/macros/s/AKfycbyRGojNOTD0CO8iky4yuxB3VJc55Z3WizLRB2vD4EvGOlXsB2_PgwGC0zDTxyGQGMgung/exec";
@@ -11,9 +11,11 @@ const total=()=>$('t').textContent=L('Total','மொத்தம்')+' ₹'+ite
 function draw(){
   $('lang').textContent=L('தமிழ்','English'); $('h').textContent=shop+' · '+L('Order','ஆர்டர்');
   $('n').placeholder=L('Your name','உங்கள் பெயர்'); $('m').placeholder=L('Mobile number','கைபேசி எண்'); $('go').textContent=L('Place order','ஆர்டர் செய்');
-  $('list').innerHTML=items.map((i,k)=>`<div class="r"><span>${esc(i.name)} ${esc(i.size||'')}<br><small>₹${i.price} / ${i.unit} · ${i.left>0?L('In stock: ','இருப்பு: ')+i.left+' '+i.unit:L('Out of stock','இருப்பு இல்லை')}</small></span><span><input type="number" min="0" step="any" max="${i.left}" ${i.left>0?'':'disabled'} data-k="${esc(i.name)}" value="${qty[i.name]||''}"> ${i.unit}</span></div>`).join(''); total();
+  $('list').innerHTML=items.map((i,k)=>`<div class="r"><span>${esc(i.name)} ${esc(i.size||'')}<br><small>₹${i.price} / ${i.unit} · ${i.left>0?L('In stock: ','இருப்பு: ')+i.left+' '+i.unit:L('Out of stock','இருப்பு இல்லை')}</small></span><span><button ${i.left>0?'':'disabled'} data-n="${esc(i.name)}" data-d="-1">−</button> <input type="number" min="0" step="any" max="${i.left}" ${i.left>0?'':'disabled'} data-k="${esc(i.name)}" value="${qty[i.name]||''}"> <button ${i.left>0?'':'disabled'} data-n="${esc(i.name)}" data-d="1">+</button><br><small>${i.unit}</small></span></div>`).join(''); total();
 }
 $('list').oninput=e=>{qty[e.target.dataset.k]=Math.max(0,+e.target.value);total()};
+$('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=items.find(x=>x.name===b.dataset.n);
+  qty[i.name]=Math.max(0,Math.min(i.left,Math.round(((qty[i.name]||0)+Number(b.dataset.d))*1000)/1000));draw()};
 $('lang').onclick=()=>{lang=L('ta','en');draw()};
 $('go').onclick=async()=>{
   const list=items.map(i=>({name:i.name,qty:qty[i.name]})).filter(l=>l.qty>0);
