@@ -27,8 +27,8 @@ nav button{border:0;border-radius:0;color:var(--m)}nav button.on{color:var(--g);
 </style></head><body>
 <header><b id="shop">QuickMart POS</b><div><button id="lang" style="width:auto">English</button> <label style="color:#fff"><span data-en="Admin">நிர்வாகி</span> <input type="checkbox" id="adm" style="width:auto"></label></div></header>
 <main>
-<section id="setup" class="card"><h2 data-en="Connect your sheet">உங்கள் ஷீட்டை இணைக்கவும்</h2>
-<div class="row"><input id="url" placeholder="Apps Script web app URL (ends in /exec)"><input id="pin" type="password" placeholder="PIN"></div>
+<section id="setup" class="card"><h2 data-en="Enter PIN">PIN உள்ளிடவும்</h2>
+<div class="row"><input id="pin" type="password" placeholder="PIN"></div>
 <button class="p" id="go" data-en="Connect">இணை</button></section>
 
 <section id="bill" class="two" hidden>
@@ -66,9 +66,11 @@ const ERR=[[/^Wrong PIN.*/,'தவறான PIN'],[/^Too many.*/,'பலமு�
 const err=m=>lang==='en'?m:ERR.reduce((a,[r,x])=>a.replace(r,x),m);
 function applyLang(){document.documentElement.lang=lang;$('lang').textContent=L('தமிழ்','English');
   document.querySelectorAll('[data-en]').forEach(e=>{e.dataset.ta=e.dataset.ta||e.textContent;e.textContent=L(e.dataset.en,e.dataset.ta)});
-  $('url').placeholder=L('Apps Script web app URL (ends in /exec)','Apps Script URL (/exec என முடியும்)');$('find').placeholder=L('Search items','பொருளைத் தேடு');
+  $('find').placeholder=L('Search items','பொருளைத் தேடு');
   if(D){draw();if(!$('over').hidden)receipt(false)}else totals()}
+const API_URL='https://script.google.com/macros/s/AKfycbyRGojNOTD0CO8iky4yuxB3VJc55Z3WizLRB2vD4EvGOlXsB2_PgwGC0zDTxyGQGMgung/exec';
 let conn={}; try{conn=JSON.parse(localStorage.qm||'{}')}catch(e){}
+conn.url=API_URL;
 async function api(action,body={}){
   if(busy)return; busy=true; document.body.style.cursor='wait';
   try{
@@ -166,7 +168,7 @@ $('admc').onclick=()=>$('adm').checked?receipt(true):alert(L('Turn on admin mode
 $('close').onclick=()=>$('over').hidden=true;
 $('wa').onclick=()=>{const b=shown, text=[D.settings.shop+' '+L('bill','பில்')+' #'+b.id,...[...b.items,...b.services].map(l=>`${nm(l.name)}: ${l.qty} x ${l.price} = ${money(l.amount)}`),...(b.gst?['GST: '+money(b.gst)]:[]),L('Total','மொத்தம்')+': '+money(b.total)].join('\n');
   open('https://wa.me/?text='+encodeURIComponent(text))}; // customer details only
-$('go').onclick=async()=>{conn={url:$('url').value.trim(),pin:$('pin').value};if(await api('load'))try{localStorage.qm=JSON.stringify(conn)}catch(e){}};
+$('go').onclick=async()=>{conn={url:API_URL,pin:$('pin').value};if(await api('load'))try{localStorage.qm=JSON.stringify(conn)}catch(e){}};
 applyLang();
-if(conn.url)api('load');
+if(conn.pin){$('setup').hidden=true; api('load').then(j=>{if(!j)$('setup').hidden=false})}
 </script></body></html>
